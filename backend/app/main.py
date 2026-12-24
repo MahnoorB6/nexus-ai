@@ -1,0 +1,104 @@
+"""Local API entry point for Nexus AI's graph and workflow engines."""
+
+from pathlib import Path
+
+from fastapi import FastAPI, HTTPException
+from pydantic import BaseModel, Field
+from fastapi.staticfiles import StaticFiles
+
+from nexus_ai.graph import DagAnalysis, GraphError, shortest_path
+from nexus_ai.tasks import clean, collect, draft, retrieve, review
+from nexus_ai.workflow import Task, Workflow, WorkflowRunError
+
+app = FastAPI(
+    title="Nexus AI API",
+    description="Free, local-first workflow and graph planning backend.",
+    version="0.1.0",
+)
+
+
+class RouteRequest(BaseModel):
+    graph: dict[str, dict[str, float]]
+    start: str = Field(min_length=1)
+    goal: str = Field(min_length=1)
+
+
+class DagRequest(BaseModel):
+    nodes: list[str]
+    dependencies: dict[str, list[str]] = Field(default_factory=dict)
+
+
+@app.get("/health")
+def health() -> dict[str, str]:
+    return {"status": "ok", "service": "nexus-ai"}
+
+
+@app.post("/graph/shortest-path")
+def find_shortest_path(request: RouteRequest) -> dict[str, object]:
+    try:
+        route = shortest_path(request.graph, request.start, request.goal)
+    except GraphError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    if route is None:
+        return {"found": False, "nodes": [], "cost": None}
+    return {"found": True, "nodes": list(route.nodes), "cost": route.cost}
+
+
+@app.post("/graph/dag/analyze")
+def analyze_dag(request: DagRequest) -> dict[str, object]:
+    try:
+        analysis = DagAnalysis.build(request.nodes, request.dependencies)
+    except GraphError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return {
+        "nodes": list(analysis.nodes),
+        "order": list(analysis.order),
+        "layers": [list(layer) for layer in analysis.layers],
+        "edges": [
+            {"from": prerequisite, "to": node}
+            for node in analysis.nodes
+            for prerequisite in analysis.dependencies[node]
+        ],
+    }
+
+
+class WorkflowRequest(BaseModel):
+    question: str = Field(default="How do DAGs help AI systems?", min_length=1, max_length=500)
+
+
+@app.post("/workflow/demo")
+def run_demo_workflow(request: WorkflowRequest) -> dict[str, object]:
+    workflow = Workflow(
+        "local-knowledge-assistant",
+        [
+            Task("collect", collect),
+            Task("clean", clean, ("collect",)),
+            Task("retrieve", retrieve, ("clean",)),
+            Task("draft", draft, ("retrieve",)),
+            Task("review", review, ("draft",)),
+        ],
+    )
+    try:
+        run = workflow.run({"question": request.question})
+    except WorkflowRunError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return {
+        "workflow": run.workflow,
+        "started_at": run.started_at,
+        "execution_order": list(workflow.execution_order),
+        "execution_layers": [list(layer) for layer in workflow.execution_layers],
+        "results": [
+            {
+                "task": result.task,
+                "status": result.status,
+                "duration_ms": round(result.duration_ms, 3),
+                "output": result.output,
+                "error": result.error,
+            }
+            for result in run.results
+        ],
+    }
+
+
+frontend_dir = Path(__file__).resolve().parents[2] / "frontend"
+app.mount("/", StaticFiles(directory=frontend_dir, html=True), name="frontend")

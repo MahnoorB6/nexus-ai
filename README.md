@@ -1,0 +1,40 @@
+# Nexus AI
+
+Nexus AI is a free, local-first AI workflow project. Its workflow engine models task dependencies as a directed acyclic graph (DAG), and its graph tools include topological scheduling and weighted shortest-path planning. Later phases add local language models, planning, multi-agent execution, verification, and a richer dashboard.
+
+## Project phases
+
+- **Phase 1 — Environment and project setup: complete.** Local Python project, backend, frontend, and setup guide are in place.
+- **Phase 2 — DAG engine and graph algorithms: implemented.** The engine validates dependency graphs, reports cycles, computes a stable topological order and dependency layers, executes workflows sequentially, and provides Dijkstra shortest paths. The dashboard can analyze a DAG.
+- **Phase 3 onward:** Local Ollama integration, AI planning, multi-agent execution, execution optimization, verification, dashboard expansion, tests/benchmarks, and final documentation/GitHub work remain future phases.
+
+The current system needs no paid services, AI API keys, or cloud hosting. Its sample answer pipeline is deterministic and does not yet use a language model.
+
+## Run the demo
+
+Requires Python 3.10 or newer.
+
+```powershell
+python -m nexus_ai demo
+```
+
+The demo runs a question through collect, clean, retrieve, draft, and review steps, then plans a route through a weighted knowledge graph.
+
+## Start the local app
+
+Follow [WORKSPACE_GUIDE.md](WORKSPACE_GUIDE.md) to create and activate a virtual environment and install the free backend packages. Then start the app from the project root:
+
+```powershell
+python -m uvicorn app.main:app --reload --app-dir backend
+```
+
+Open `http://127.0.0.1:8000` for the dashboard or `http://127.0.0.1:8000/docs` for the API reference. The frontend uses plain HTML, CSS, and JavaScript and is served by the same local backend.
+
+## API endpoints
+
+- `GET /health` — local backend status.
+- `POST /graph/dag/analyze` — validate a DAG and return order, layers, and edges.
+- `POST /graph/shortest-path` — find a lowest-cost route using Dijkstra.
+- `POST /workflow/demo` — execute the deterministic five-step example.
+
+See [ARCHITECTURE.md](ARCHITECTURE.md) for algorithm details and current boundaries.

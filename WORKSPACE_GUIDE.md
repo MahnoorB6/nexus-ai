@@ -1,0 +1,53 @@
+# Where to create and open Nexus AI
+
+## Project location
+
+The project has already been created here:
+
+```text
+C:\Users\user\Documents\Codex\nexus-ai
+```
+
+That `nexus-ai` folder is the project root. Open **that folder** in VS Code with **File → Open Folder**. Do not open only `nexus_ai` or `backend`; the root contains the whole project.
+
+## Workspace layout
+
+```text
+nexus-ai/                    project root; open this folder in VS Code
+├── backend/                 HTTP API and application services
+│   └── app/
+│       ├── __init__.py
+│       └── main.py          FastAPI app and graph API endpoints
+├── frontend/                completed browser interface (HTML, CSS, JavaScript)
+├── nexus_ai/                graph algorithms and workflow engine
+├── README.md                install/run instructions and project overview
+├── ARCHITECTURE.md          how the components fit together
+└── WORKSPACE_GUIDE.md       this guide
+```
+
+The `nexus_ai/` package contains graph algorithms and workflow execution. The `backend/app/` API calls that engine instead of duplicating graph logic. `frontend/` contains the browser interface.
+
+## Backend setup
+
+Use Python 3.10 or newer. In VS Code, open **Terminal → New Terminal**. The terminal should start in the `nexus-ai` project root. Create and activate a virtual environment there:
+
+```powershell
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+```
+
+Install the free FastAPI backend tools into that environment:
+
+```powershell
+python -m pip install -r backend\requirements.txt
+```
+
+Start the API from the project root:
+
+```powershell
+python -m uvicorn app.main:app --reload --app-dir backend
+```
+
+Open `http://127.0.0.1:8000` to use the frontend. The API reference is at `http://127.0.0.1:8000/docs`. This runs on your computer; it does not require paid hosting, external fonts, or an AI API key.
+
+In the **DAG Analyzer** section, edit the node and dependency JSON and select **Analyze DAG**. The dashboard displays a topological order and dependency layers. If the graph has a cycle, the API returns a concrete cycle path.

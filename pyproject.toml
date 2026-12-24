@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nexus-ai"
+version = "0.1.0"
+description = "A local-first AI workflow graph and path planning foundation"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "Nexus AI contributors" }]
+dependencies = []
+
+[project.scripts]
+nexus-ai = "nexus_ai.__main__:main"
+
+[tool.setuptools]
+packages = ["nexus_ai"]

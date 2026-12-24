@@ -1,4 +1,4 @@
-# Phase 2 architecture
+# Nexus AI architecture
 
 ## Workflow data flow
 
@@ -24,15 +24,20 @@ Workflow dependencies and weighted routes are separate graph problems, though bo
 
 ## Local application
 
-The FastAPI service exposes `GET /health`, `POST /graph/dag/analyze`, `POST /graph/shortest-path`, and `POST /workflow/demo`. The dashboard is static HTML, CSS, and JavaScript served from `frontend/` on the same origin. It needs no separate frontend server, CORS configuration, paid service, or model key.
+The FastAPI service exposes health, graph analysis, shortest path, demo workflow, local Ollama generation, and AI planning endpoints. The dashboard is static HTML, CSS, and JavaScript served from `frontend/` on the same origin. It needs no separate frontend server, CORS configuration, paid service, or model key.
 
 ## Local language model
 
 `OllamaClient` uses Python's standard-library HTTP stack and restricts its configured URL to loopback hosts. It calls `GET /api/tags` to list installed local models and `POST /api/generate` with streaming disabled to generate a response. The backend never sends prompts to Ollama Cloud. If local Ollama is unavailable, the model endpoint reports the problem while the deterministic workflow remains usable.
 
+## AI planning and task generation
+
+`POST /planning/generate` sends the user's goal to the selected local Ollama model with a JSON-only task schema. `nexus_ai.planner` parses and validates the model response: plans contain 2–12 uniquely identified tasks, bounded titles and descriptions, valid prerequisite references, and no dependency cycles. The existing `DagAnalysis` computes a stable topological order and dependency layers. Invalid model output is reported as a planning error; it is not silently repaired or executed. The dashboard renders tasks and schedule layers and can copy the dependency structure into the DAG analyzer.
+
 ## Current boundaries
 
 - Workflow execution is sequential; dependency layers prepare for future parallel scheduling.
 - The demo uses deterministic local functions; it does not call a language model.
+- AI-generated plans are validated previews; task execution and multi-agent assignment are future work.
 - Run state and task output remain in process memory.
 - Route weights are supplied by the caller and are illustrative in the demo.

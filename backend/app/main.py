@@ -8,6 +8,7 @@ from fastapi.staticfiles import StaticFiles
 
 from nexus_ai.graph import DagAnalysis, GraphError, shortest_path
 from nexus_ai.ollama import OllamaClient, OllamaError
+from nexus_ai.planner import PlanGenerationError, generate_plan
 from nexus_ai.tasks import clean, collect, draft, retrieve, review
 from nexus_ai.workflow import Task, Workflow, WorkflowRunError
 
@@ -72,6 +73,11 @@ class LocalGenerationRequest(BaseModel):
     question: str = Field(min_length=1, max_length=2000)
 
 
+class PlanRequest(BaseModel):
+    model: str = Field(min_length=1, max_length=200)
+    goal: str = Field(min_length=1, max_length=2000)
+
+
 @app.post("/workflow/demo")
 def run_demo_workflow(request: WorkflowRequest) -> dict[str, object]:
     workflow = Workflow(
@@ -130,6 +136,19 @@ def generate_local_answer(request: LocalGenerationRequest) -> dict[str, object]:
     except (OllamaError, ValueError) as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     return {"model": request.model, "answer": answer, "provider": "ollama-local"}
+
+
+@app.post("/planning/generate")
+def generate_workflow_plan(request: PlanRequest) -> dict[str, object]:
+    try:
+        plan = generate_plan(request.goal, request.model)
+    except PlanGenerationError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except OllamaError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    return plan.as_dict()
 
 
 frontend_dir = Path(__file__).resolve().parents[2] / "frontend"

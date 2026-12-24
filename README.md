@@ -1,13 +1,14 @@
 # Nexus AI
 
-Nexus AI is a free, local-first AI workflow project. Its workflow engine models task dependencies as a directed acyclic graph (DAG), and its graph tools include topological scheduling and weighted shortest-path planning. Later phases add local language models, planning, multi-agent execution, verification, and a richer dashboard.
+Nexus AI is a free, local-first AI workflow project. Its workflow engine models task dependencies as a directed acyclic graph (DAG), and its graph tools include topological scheduling and weighted shortest-path planning. It uses local Ollama models for answers and validated task planning; future phases add multi-agent execution, verification, and a richer dashboard.
 
 ## Project phases
 
 - **Phase 1 — Environment and project setup: complete.** Local Python project, backend, frontend, and setup guide are in place.
 - **Phase 2 — DAG engine and graph algorithms: implemented.** The engine validates dependency graphs, reports cycles, computes a stable topological order and dependency layers, executes workflows sequentially, and provides Dijkstra shortest paths. The dashboard can analyze a DAG.
 - **Phase 3 — Local LLM integration with Ollama: implemented.** The backend lists installed models and sends generation requests only to a local Ollama server. The dashboard can select a local model and generate an answer.
-- **Phase 4 onward:** AI planning, multi-agent execution, execution optimization, verification, dashboard expansion, benchmarks, and final portfolio work remain future phases.
+- **Phase 4 — AI planning and task generation: implemented.** A local Ollama model turns a goal into task descriptions and dependencies. Nexus validates task IDs, references, and DAG cycles, then returns a topological order and independent execution layers. Plans can be loaded into the DAG analyzer. Generated tasks are previews and are not executed.
+- **Phase 5 onward:** Multi-agent execution, execution optimization, verification, dashboard expansion, benchmarks, and final portfolio work remain future phases.
 
 The current system needs no paid services, AI API keys, or cloud hosting. Its sample answer pipeline is deterministic and does not yet use a language model.
 
@@ -39,6 +40,7 @@ Open `http://127.0.0.1:8000` for the dashboard or `http://127.0.0.1:8000/docs` f
 - `POST /workflow/demo` — execute the deterministic five-step example.
 - `GET /ollama/models` — list models installed in local Ollama.
 - `POST /ollama/generate` — generate an answer with a local Ollama model.
+- `POST /planning/generate` — generate and validate a task DAG with a local Ollama model.
 
 If Ollama or a model is unavailable, the deterministic workflow and graph features continue to work. The local LLM panel reports the missing service/model and can refresh the installed-model list.
 

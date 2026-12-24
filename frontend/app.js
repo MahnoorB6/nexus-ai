@@ -179,6 +179,7 @@ document.querySelector("#analyze-dag").addEventListener("click", async (event) =
 
 const modelSelect = document.querySelector("#ollama-model");
 const askOllamaButton = document.querySelector("#ask-ollama");
+const generatePlanButton = document.querySelector("#generate-plan");
 const ollamaStatus = document.querySelector("#ollama-status");
 
 async function refreshOllamaModels() {
@@ -187,6 +188,7 @@ async function refreshOllamaModels() {
   ollamaStatus.textContent = "CHECKING";
   modelSelect.disabled = true;
   askOllamaButton.disabled = true;
+  generatePlanButton.disabled = true;
   try {
     const response = await fetch("/ollama/models");
     const payload = await response.json();
@@ -208,6 +210,7 @@ async function refreshOllamaModels() {
     for (const model of payload.models) modelSelect.add(new Option(model.name, model.name));
     modelSelect.disabled = false;
     askOllamaButton.disabled = false;
+    generatePlanButton.disabled = false;
     ollamaStatus.textContent = "LOCAL READY";
   } catch {
     modelSelect.replaceChildren(new Option("Backend unavailable", ""));
@@ -253,6 +256,96 @@ askOllamaButton.addEventListener("click", async () => {
     ollamaStatus.textContent = "ERROR";
   } finally {
     askOllamaButton.disabled = modelSelect.options.length === 0 || !modelSelect.value;
+  }
+});
+
+generatePlanButton.addEventListener("click", async () => {
+  const error = document.querySelector("#planner-error");
+  const result = document.querySelector("#planner-result");
+  const status = document.querySelector("#planner-status");
+  const goal = document.querySelector("#planning-goal").value.trim();
+  error.hidden = true;
+  result.hidden = true;
+  status.textContent = "PLANNING";
+  generatePlanButton.disabled = true;
+  try {
+    const response = await fetch("/planning/generate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ model: modelSelect.value, goal }),
+    });
+    const payload = await response.json();
+    if (!response.ok) throw new Error(payload.detail || "The local model could not create a plan.");
+
+    const model = document.createElement("div");
+    model.className = "route-label";
+    model.textContent = `VALIDATED PLAN · ${payload.model} · ${payload.tasks.length} TASKS`;
+    const list = document.createElement("div");
+    list.className = "planned-tasks";
+    for (const task of payload.tasks) {
+      const card = document.createElement("article");
+      card.className = "planned-task";
+      const heading = document.createElement("div");
+      heading.className = "planned-task-heading";
+      const name = document.createElement("strong");
+      name.textContent = task.title;
+      const id = document.createElement("code");
+      id.textContent = task.id;
+      heading.append(name, id);
+      const description = document.createElement("p");
+      description.textContent = task.description;
+      const dependencies = document.createElement("small");
+      dependencies.textContent = task.depends_on.length
+        ? `Depends on: ${task.depends_on.join(", ")}`
+        : "No prerequisites";
+      card.append(heading, description, dependencies);
+      list.append(card);
+    }
+    const schedule = document.createElement("div");
+    schedule.className = "plan-schedule";
+    const scheduleTitle = document.createElement("div");
+    scheduleTitle.className = "route-label";
+    scheduleTitle.textContent = `TOPOLOGICAL ORDER · ${payload.order.join(" → ")}`;
+    const layers = document.createElement("div");
+    layers.className = "dag-layers";
+    payload.layers.forEach((layer, index) => {
+      const row = document.createElement("div");
+      row.className = "dag-layer";
+      const label = document.createElement("span");
+      label.className = "layer-label";
+      label.textContent = `L${index + 1}`;
+      const nodes = document.createElement("div");
+      nodes.className = "layer-nodes";
+      layer.forEach((taskId) => {
+        const chip = document.createElement("span");
+        chip.className = "route-node";
+        chip.textContent = taskId;
+        nodes.append(chip);
+      });
+      row.append(label, nodes);
+      layers.append(row);
+    });
+    const loadButton = document.createElement("button");
+    loadButton.type = "button";
+    loadButton.className = "secondary-button load-plan-button";
+    loadButton.textContent = "Load dependencies into DAG analyzer";
+    loadButton.addEventListener("click", () => {
+      const dependencies = Object.fromEntries(payload.tasks.map((task) => [task.id, task.depends_on]));
+      document.querySelector("#dag-spec").value = JSON.stringify({ nodes: payload.tasks.map((task) => task.id), dependencies }, null, 2);
+      document.querySelector("#dag-title").scrollIntoView({ behavior: "smooth", block: "center" });
+    });
+    schedule.append(scheduleTitle, layers, loadButton);
+    result.replaceChildren(model, list, schedule);
+    result.hidden = false;
+    status.textContent = "VALIDATED";
+  } catch (exception) {
+    error.textContent = exception instanceof TypeError
+      ? "Cannot reach the local backend. Start it using WORKSPACE_GUIDE.md."
+      : exception.message;
+    error.hidden = false;
+    status.textContent = "ERROR";
+  } finally {
+    generatePlanButton.disabled = modelSelect.disabled || !modelSelect.value;
   }
 });
 

@@ -334,6 +334,63 @@ generatePlanButton.addEventListener("click", async () => {
       document.querySelector("#dag-spec").value = JSON.stringify({ nodes: payload.tasks.map((task) => task.id), dependencies }, null, 2);
       document.querySelector("#dag-title").scrollIntoView({ behavior: "smooth", block: "center" });
     });
+    const optimizeButton = document.createElement("button");
+    optimizeButton.type = "button";
+    optimizeButton.className = "secondary-button optimize-agents-button";
+    optimizeButton.textContent = "Optimize agent assignments with Dijkstra";
+    optimizeButton.addEventListener("click", async () => {
+      optimizeButton.disabled = true;
+      status.textContent = "OPTIMIZING";
+      let optimization = result.querySelector(".execution-optimization");
+      if (!optimization) {
+        optimization = document.createElement("section");
+        optimization.className = "execution-optimization";
+        result.append(optimization);
+      }
+      optimization.replaceChildren();
+      try {
+        const response = await fetch("/execution/optimize", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ tasks: payload.tasks }),
+        });
+        const optimized = await response.json();
+        if (!response.ok) throw new Error(optimized.detail || "Dijkstra could not optimize these assignments.");
+        const title = document.createElement("div");
+        title.className = "route-label";
+        title.textContent = `DIJKSTRA ASSIGNMENTS · TOTAL ESTIMATED COST ${optimized.total_cost} WORK UNITS`;
+        optimization.append(title);
+        const assignmentList = document.createElement("div");
+        assignmentList.className = "agent-task-results";
+        for (const assignment of optimized.assignments) {
+          const row = document.createElement("article");
+          row.className = "planned-task agent-task-result";
+          const heading = document.createElement("div");
+          heading.className = "planned-task-heading";
+          const taskName = document.createElement("strong");
+          taskName.textContent = assignment.task_title;
+          const agent = document.createElement("code");
+          agent.textContent = assignment.agent_name;
+          heading.append(taskName, agent);
+          const route = document.createElement("small");
+          route.textContent = `${assignment.route.join(" → ")} · ${assignment.total_cost} units (skill ${assignment.skill_cost}, effort ${assignment.effort_cost}, workload ${assignment.workload_cost})`;
+          row.append(heading, route);
+          assignmentList.append(row);
+        }
+        optimization.append(assignmentList);
+        status.textContent = "OPTIMIZED";
+      } catch (exception) {
+        const message = document.createElement("p");
+        message.className = "error";
+        message.textContent = exception instanceof TypeError
+          ? "Cannot reach the local backend. Start it using WORKSPACE_GUIDE.md."
+          : exception.message;
+        optimization.append(message);
+        status.textContent = "ERROR";
+      } finally {
+        optimizeButton.disabled = false;
+      }
+    });
     const executeButton = document.createElement("button");
     executeButton.type = "button";
     executeButton.className = "run-button execute-agents-button";
@@ -375,10 +432,12 @@ generatePlanButton.addEventListener("click", async () => {
           agent.textContent = item.agent_name;
           heading.append(taskName, agent);
           const outcome = document.createElement("small");
-          outcome.textContent = `${item.status.toUpperCase()} · ${item.duration_ms} ms`;
+          outcome.textContent = `${item.status.toUpperCase()} · ${item.duration_ms} ms · estimated assignment cost ${item.assignment_cost}`;
+          const route = document.createElement("small");
+          route.textContent = item.assignment_route.length ? item.assignment_route.join(" → ") : "";
           const output = document.createElement("p");
           output.textContent = item.output || item.error || "No output returned.";
-          card.append(heading, outcome, output);
+          card.append(heading, outcome, route, output);
           outputs.append(card);
         }
         execution.append(outputs);
@@ -393,7 +452,7 @@ generatePlanButton.addEventListener("click", async () => {
         executeButton.disabled = false;
       }
     });
-    schedule.append(scheduleTitle, layers, executeButton, loadButton);
+    schedule.append(scheduleTitle, layers, optimizeButton, executeButton, loadButton);
     result.replaceChildren(model, list, schedule);
     result.hidden = false;
     status.textContent = "VALIDATED";

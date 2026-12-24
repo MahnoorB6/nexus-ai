@@ -68,20 +68,32 @@ class OllamaClient:
             if isinstance(model, dict) and isinstance(model.get("name"), str)
         ]
 
-    def generate(self, model: str, prompt: str, *, max_tokens: int = 300) -> str:
+    def generate(
+        self,
+        model: str,
+        prompt: str,
+        *,
+        max_tokens: int = 300,
+        response_format: str | dict[str, Any] | None = None,
+    ) -> str:
         """Generate a non-streaming answer from an installed local model."""
         if not isinstance(model, str) or not model.strip():
             raise ValueError("Choose an installed Ollama model")
         if not isinstance(prompt, str) or not prompt.strip():
             raise ValueError("Prompt cannot be blank")
+        if response_format is not None and response_format != "json" and not isinstance(response_format, dict):
+            raise ValueError("Response format must be 'json' or a JSON schema")
+        payload: dict[str, Any] = {
+            "model": model.strip(),
+            "prompt": prompt,
+            "stream": False,
+            "options": {"num_predict": max_tokens},
+        }
+        if response_format is not None:
+            payload["format"] = response_format
         result = self._request_json(
             "/api/generate",
-            {
-                "model": model.strip(),
-                "prompt": prompt,
-                "stream": False,
-                "options": {"num_predict": max_tokens},
-            },
+            payload,
         )
         response = result.get("response")
         if not isinstance(response, str) or not response.strip():

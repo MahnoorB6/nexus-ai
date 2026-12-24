@@ -16,7 +16,7 @@
 
       <main>
         <section class="intro">
-          <div class="eyebrow">GRAPH INTELLIGENCE · PHASE 01</div>
+          <div class="eyebrow">LOCAL AI WORKFLOWS · PHASE 03</div>
           <h1>Find the <span>best path.</span></h1>
           <p>Explore how graph algorithms can help an AI system navigate connected knowledge.</p>
         </section>
@@ -83,6 +83,20 @@
           <button id="analyze-dag" class="run-button dag-button"><span>Analyze DAG</span><span aria-hidden="true">↗</span></button>
           <p id="dag-error" class="error" role="alert" hidden></p>
           <div id="dag-result" class="dag-result" hidden></div>
+        </section>
+
+        <section class="ollama-panel panel" aria-labelledby="ollama-title">
+          <div class="panel-heading"><div><div class="eyebrow">LOCAL MODEL · OLLAMA</div><h2 id="ollama-title">Ask a local language model</h2></div><span id="ollama-status" class="status">CHECKING</span></div>
+          <p class="workflow-description">Prompts go to Ollama on this computer. They are not sent to a hosted AI API.</p>
+          <div class="ollama-fields">
+            <div><label for="ollama-model">Installed model</label><select id="ollama-model" disabled><option>Checking local Ollama…</option></select></div>
+            <button id="refresh-models" class="secondary-button" type="button">Refresh models</button>
+          </div>
+          <label for="ollama-question">Question</label>
+          <textarea id="ollama-question" class="ollama-prompt" maxlength="2000" placeholder="Ask a technical question…"></textarea>
+          <button id="ask-ollama" class="run-button" disabled><span>Generate local answer</span><span aria-hidden="true">↗</span></button>
+          <p id="ollama-error" class="error" role="alert" hidden></p>
+          <div id="ollama-answer" class="workflow-result" aria-live="polite" hidden></div>
         </section>
 
         <section class="feature-row" aria-label="Project foundations">

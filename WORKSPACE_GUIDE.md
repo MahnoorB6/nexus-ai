@@ -51,3 +51,15 @@ python -m uvicorn app.main:app --reload --app-dir backend
 Open `http://127.0.0.1:8000` to use the frontend. The API reference is at `http://127.0.0.1:8000/docs`. This runs on your computer; it does not require paid hosting, external fonts, or an AI API key.
 
 In the **DAG Analyzer** section, edit the node and dependency JSON and select **Analyze DAG**. The dashboard displays a topological order and dependency layers. If the graph has a cycle, the API returns a concrete cycle path.
+
+## Phase 3: local Ollama model
+
+The **Local Model · Ollama** panel lists models installed on this computer. Choose a model, enter a question, and select **Generate local answer**. The backend connects only to a loopback Ollama server; prompts do not go to a hosted AI API and no API key is needed. If Ollama is already running, use **Refresh models** after opening the page.
+
+If Ollama has no installed model, download a free local model from its terminal, for example:
+
+```powershell
+ollama pull llama3.2:1b
+```
+
+Model files take disk space. Nexus AI does not download a model automatically; you choose when to do that.

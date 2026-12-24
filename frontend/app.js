@@ -334,7 +334,66 @@ generatePlanButton.addEventListener("click", async () => {
       document.querySelector("#dag-spec").value = JSON.stringify({ nodes: payload.tasks.map((task) => task.id), dependencies }, null, 2);
       document.querySelector("#dag-title").scrollIntoView({ behavior: "smooth", block: "center" });
     });
-    schedule.append(scheduleTitle, layers, loadButton);
+    const executeButton = document.createElement("button");
+    executeButton.type = "button";
+    executeButton.className = "run-button execute-agents-button";
+    executeButton.textContent = "Execute plan with local agents";
+    executeButton.addEventListener("click", async () => {
+      const execution = document.createElement("section");
+      execution.className = "agent-execution";
+      execution.setAttribute("aria-live", "polite");
+      const executionTitle = document.createElement("div");
+      executionTitle.className = "route-label";
+      executionTitle.textContent = "LOCAL AGENTS EXECUTING · INDEPENDENT TASKS RUN IN PARALLEL";
+      const executionStatus = document.createElement("p");
+      executionStatus.className = "agent-run-status";
+      executionStatus.textContent = "Waiting for local agents…";
+      execution.append(executionTitle, executionStatus);
+      result.append(execution);
+      executeButton.disabled = true;
+      status.textContent = "EXECUTING";
+      try {
+        const response = await fetch("/agents/execute", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ model: payload.model, goal: payload.goal, tasks: payload.tasks }),
+        });
+        const run = await response.json();
+        if (!response.ok) throw new Error(run.detail || "The local agents could not start.");
+
+        executionStatus.textContent = `Run ${run.run_id} · ${run.status.toUpperCase()} · ${run.model}`;
+        const outputs = document.createElement("div");
+        outputs.className = "agent-task-results";
+        for (const item of run.results) {
+          const card = document.createElement("article");
+          card.className = "planned-task agent-task-result";
+          const heading = document.createElement("div");
+          heading.className = "planned-task-heading";
+          const taskName = document.createElement("strong");
+          taskName.textContent = item.title;
+          const agent = document.createElement("code");
+          agent.textContent = item.agent_name;
+          heading.append(taskName, agent);
+          const outcome = document.createElement("small");
+          outcome.textContent = `${item.status.toUpperCase()} · ${item.duration_ms} ms`;
+          const output = document.createElement("p");
+          output.textContent = item.output || item.error || "No output returned.";
+          card.append(heading, outcome, output);
+          outputs.append(card);
+        }
+        execution.append(outputs);
+        status.textContent = run.status === "succeeded" ? "COMPLETE" : run.status.toUpperCase();
+      } catch (exception) {
+        executionStatus.textContent = exception instanceof TypeError
+          ? "Cannot reach the local backend. Start it using WORKSPACE_GUIDE.md."
+          : exception.message;
+        executionStatus.classList.add("error");
+        status.textContent = "ERROR";
+      } finally {
+        executeButton.disabled = false;
+      }
+    });
+    schedule.append(scheduleTitle, layers, executeButton, loadButton);
     result.replaceChildren(model, list, schedule);
     result.hidden = false;
     status.textContent = "VALIDATED";

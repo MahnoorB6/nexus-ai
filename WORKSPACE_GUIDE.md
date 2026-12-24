@@ -63,3 +63,16 @@ ollama pull llama3.2:1b
 ```
 
 Model files take disk space. Nexus AI does not download a model automatically; you choose when to do that.
+
+## Phase 4: generate a task plan
+
+In the **AI Planning · Local Ollama** section, enter a goal and select **Generate task plan**. Nexus asks the selected local model for task titles, descriptions, and prerequisite IDs. It validates the generated dependency graph and shows a topological order plus layers of tasks that have no dependency on one another. Use **Load dependencies into DAG analyzer** to inspect the generated graph in the analyzer above. The generated plan is a preview; this phase does not run the tasks.
+
+The API endpoint is `POST /planning/generate` with a JSON body such as:
+
+```json
+{
+  "model": "llama3.2:1b",
+  "goal": "Prepare a short presentation about renewable energy"
+}
+```

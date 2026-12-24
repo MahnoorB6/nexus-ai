@@ -8,7 +8,8 @@ Nexus AI is a free, local-first AI workflow project. Its workflow engine models 
 - **Phase 2 — DAG engine and graph algorithms: implemented.** The engine validates dependency graphs, reports cycles, computes a stable topological order and dependency layers, executes workflows sequentially, and provides Dijkstra shortest paths. The dashboard can analyze a DAG.
 - **Phase 3 — Local LLM integration with Ollama: implemented.** The backend lists installed models and sends generation requests only to a local Ollama server. The dashboard can select a local model and generate an answer.
 - **Phase 4 — AI planning and task generation: implemented.** A local Ollama model turns a goal into task descriptions and dependencies. Nexus validates task IDs, references, and DAG cycles, then returns a topological order and independent execution layers. Plans can be loaded into the DAG analyzer. Generated tasks are previews and are not executed.
-- **Phase 5 onward:** Multi-agent execution, execution optimization, verification, dashboard expansion, benchmarks, and final portfolio work remain future phases.
+- **Phase 5 — Multi-agent execution: implemented.** Researcher, analyst, creator, and reviewer agents execute planned tasks through the local Ollama model. Dependency layers control ordering, independent tasks run concurrently with a bounded worker pool, and prerequisite outputs are passed to dependent tasks. Failed tasks are reported and dependent tasks are skipped while independent branches continue.
+- **Phase 6 onward:** Execution optimization, verification, dashboard expansion, benchmarks, and final portfolio work remain future phases.
 
 The current system needs no paid services, AI API keys, or cloud hosting. Its sample answer pipeline is deterministic and does not yet use a language model.
 
@@ -41,6 +42,7 @@ Open `http://127.0.0.1:8000` for the dashboard or `http://127.0.0.1:8000/docs` f
 - `GET /ollama/models` — list models installed in local Ollama.
 - `POST /ollama/generate` — generate an answer with a local Ollama model.
 - `POST /planning/generate` — generate and validate a task DAG with a local Ollama model.
+- `POST /agents/execute` — execute a validated task DAG with specialized local agents.
 
 If Ollama or a model is unavailable, the deterministic workflow and graph features continue to work. The local LLM panel reports the missing service/model and can refresh the installed-model list.
 

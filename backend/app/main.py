@@ -6,6 +6,7 @@ from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 from fastapi.staticfiles import StaticFiles
 
+from nexus_ai.agents import AgentTask, MultiAgentExecutor
 from nexus_ai.graph import DagAnalysis, GraphError, shortest_path
 from nexus_ai.ollama import OllamaClient, OllamaError
 from nexus_ai.planner import PlanGenerationError, generate_plan
@@ -76,6 +77,19 @@ class LocalGenerationRequest(BaseModel):
 class PlanRequest(BaseModel):
     model: str = Field(min_length=1, max_length=200)
     goal: str = Field(min_length=1, max_length=2000)
+
+
+class AgentTaskRequest(BaseModel):
+    id: str = Field(min_length=1, max_length=40)
+    title: str = Field(min_length=1, max_length=100)
+    description: str = Field(min_length=1, max_length=500)
+    depends_on: list[str] = Field(default_factory=list, max_items=12)
+
+
+class AgentExecutionRequest(BaseModel):
+    model: str = Field(min_length=1, max_length=200)
+    goal: str = Field(min_length=1, max_length=2000)
+    tasks: list[AgentTaskRequest] = Field(min_items=2, max_items=12)
 
 
 @app.post("/workflow/demo")
@@ -149,6 +163,18 @@ def generate_workflow_plan(request: PlanRequest) -> dict[str, object]:
     except OllamaError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     return plan.as_dict()
+
+
+@app.post("/agents/execute")
+def execute_with_local_agents(request: AgentExecutionRequest) -> dict[str, object]:
+    tasks = [AgentTask(task.id, task.title, task.description, tuple(task.depends_on)) for task in request.tasks]
+    try:
+        run = MultiAgentExecutor().execute(request.goal, request.model, tasks)
+    except GraphError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return run.as_dict()
 
 
 frontend_dir = Path(__file__).resolve().parents[2] / "frontend"

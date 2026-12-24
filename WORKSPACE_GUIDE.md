@@ -88,3 +88,9 @@ The API endpoint is `POST /agents/execute`; submit the `goal`, `model`, and the 
 After generating a plan, choose **Optimize agent assignments with Dijkstra** to preview the selected specialist for every task. Nexus builds a weighted graph and chooses the least-cost route using skill mismatch, estimated task effort, and the role's estimated workload. These are relative work units, not actual time or money. Selecting **Execute plan with local agents** uses the same Dijkstra assignments before running tasks.
 
 The API endpoint is `POST /execution/optimize` with a JSON body containing the `tasks` array from `POST /planning/generate`.
+
+## Phase 7: handle failures and verify agent results
+
+Agent tasks get at most two attempts by default. Temporary local Ollama connection failures and retryable server responses get one retry. After each task output, an independent local verifier checks whether it addresses the task and uses prerequisite results consistently. If it finds issues, the agent receives the review notes and gets one chance to revise. The dashboard shows attempt count, verification state, review notes, and any error. A task is marked succeeded only when verification passes; failed tasks are reported, dependent tasks are skipped, and independent work continues.
+
+Verification is a model-based quality review. It does not prove factual accuracy or confirm work outside Nexus AI.

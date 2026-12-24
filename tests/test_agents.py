@@ -20,8 +20,10 @@ class FakeAgentClient:
         self.max_active = 0
         self.prompts = []
 
-    def generate(self, model, prompt, *, max_tokens):
-        match = re.search(r"Your task \(([^)]+)\)", prompt)
+    def generate(self, model, prompt, *, max_tokens, response_format=None):
+        if "You are an independent reviewer." in prompt:
+            return '{"verified": true, "notes": []}'
+        match = re.search(r"\(ID: ([^)]+)\)", prompt)
         task_id = match.group(1)
         with self.lock:
             self.active += 1
@@ -64,7 +66,7 @@ class MultiAgentExecutorTests(unittest.TestCase):
         self.assertEqual(run.execution_order, ("research", "outline", "draft"))
         self.assertEqual(run.layers, (("research", "outline"), ("draft",)))
         self.assertEqual(client.max_active, 2)
-        draft_prompt = next(prompt for prompt in client.prompts if "Your task (draft)" in prompt)
+        draft_prompt = next(prompt for prompt in client.prompts if "(ID: draft)" in prompt)
         self.assertIn('"research": "result for research"', draft_prompt)
         self.assertIn('"outline": "result for outline"', draft_prompt)
 
@@ -81,7 +83,7 @@ class MultiAgentExecutorTests(unittest.TestCase):
         self.assertEqual(run.status, "partial")
         self.assertEqual([result.status for result in run.results], ["failed", "succeeded", "skipped"])
         self.assertIn("prerequisite", run.results[2].error)
-        self.assertEqual(sum("Your task (draft)" in prompt for prompt in client.prompts), 0)
+        self.assertEqual(sum("(ID: draft)" in prompt for prompt in client.prompts), 0)
 
     def test_rejects_invalid_dag_before_starting_agents(self):
         client = FakeAgentClient()
@@ -92,6 +94,67 @@ class MultiAgentExecutorTests(unittest.TestCase):
         with self.assertRaises(GraphError):
             MultiAgentExecutor(lambda: client).execute("goal", "local:1b", tasks)
         self.assertEqual(client.prompts, [])
+
+    def test_retries_transient_local_model_failure_once(self):
+        class TransientClient:
+            failed_root = False
+
+            def generate(self, model, prompt, *, max_tokens, response_format=None):
+                if "You are an independent reviewer." in prompt:
+                    return '{"verified": true, "notes": []}'
+                if "(ID: research)" in prompt and not self.failed_root:
+                    self.failed_root = True
+                    raise OllamaError("temporary local timeout", retryable=True)
+                return "verified work"
+
+        client = TransientClient()
+        run = MultiAgentExecutor(lambda: client).execute(
+            "Prepare a report",
+            "local:1b",
+            [
+                AgentTask("research", "Research", "Gather material"),
+                AgentTask("review", "Review", "Check the report", ("research",)),
+            ],
+        )
+
+        self.assertEqual(run.status, "succeeded")
+        self.assertEqual(run.results[0].attempts, 2)
+        self.assertEqual(run.results[0].verification_status, "verified")
+
+    def test_retries_agent_after_verifier_feedback(self):
+        class RevisingClient:
+            root_drafts = 0
+            root_reviews = 0
+
+            def generate(self, model, prompt, *, max_tokens, response_format=None):
+                if "You are an independent reviewer." in prompt:
+                    if "Task: research —" in prompt:
+                        self.root_reviews += 1
+                        if self.root_reviews == 1:
+                            return '{"verified": false, "notes": ["Add a clear conclusion."]}'
+                    return '{"verified": true, "notes": []}'
+                if "(ID: research)" in prompt:
+                    self.root_drafts += 1
+                    if self.root_drafts == 2:
+                        self.assert_feedback = "Add a clear conclusion." in prompt
+                    return f"draft {self.root_drafts}"
+                return "review output"
+
+        client = RevisingClient()
+        run = MultiAgentExecutor(lambda: client).execute(
+            "Prepare a report",
+            "local:1b",
+            [
+                AgentTask("research", "Research", "Gather material"),
+                AgentTask("review", "Review", "Check the report", ("research",)),
+            ],
+        )
+
+        self.assertEqual(run.status, "succeeded")
+        self.assertEqual(run.results[0].attempts, 2)
+        self.assertEqual(run.results[0].output, "draft 2")
+        self.assertTrue(client.assert_feedback)
+        self.assertEqual(run.as_dict()["verification"]["verified_tasks"], 2)
 
     def test_api_returns_agent_run(self):
         client = FakeAgentClient()

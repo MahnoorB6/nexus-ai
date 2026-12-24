@@ -1,4 +1,6 @@
 import unittest
+from io import BytesIO
+from urllib.error import HTTPError, URLError
 from unittest.mock import patch
 
 from nexus_ai.ollama import OllamaClient, OllamaError
@@ -35,6 +37,27 @@ class OllamaClientTests(unittest.TestCase):
         with patch.object(client, "_request_json", return_value={"response": " "}):
             with self.assertRaisesRegex(OllamaError, "empty response"):
                 client.generate("local:1b", "hello")
+
+    def test_network_errors_are_retryable(self):
+        client = OllamaClient()
+        with patch.object(client._opener, "open", side_effect=URLError("connection reset")):
+            with self.assertRaises(OllamaError) as raised:
+                client._request_json("/api/generate", {"model": "local:1b"})
+        self.assertTrue(raised.exception.retryable)
+
+    def test_server_errors_are_retryable_but_bad_requests_are_not(self):
+        client = OllamaClient()
+        server_error = HTTPError("http://127.0.0.1", 503, "unavailable", {}, BytesIO(b"offline"))
+        with patch.object(client._opener, "open", side_effect=server_error):
+            with self.assertRaises(OllamaError) as raised:
+                client._request_json("/api/generate", {"model": "local:1b"})
+        self.assertTrue(raised.exception.retryable)
+
+        bad_request = HTTPError("http://127.0.0.1", 400, "bad request", {}, BytesIO(b"invalid"))
+        with patch.object(client._opener, "open", side_effect=bad_request):
+            with self.assertRaises(OllamaError) as raised:
+                client._request_json("/api/generate", {"model": "local:1b"})
+        self.assertFalse(raised.exception.retryable)
 
 
 if __name__ == "__main__":

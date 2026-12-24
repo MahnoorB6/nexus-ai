@@ -13,6 +13,10 @@ from urllib.request import ProxyHandler, Request, build_opener
 class OllamaError(RuntimeError):
     """Raised when the local Ollama service cannot fulfill a request."""
 
+    def __init__(self, message: str, *, retryable: bool = False):
+        super().__init__(message)
+        self.retryable = retryable
+
 
 class OllamaClient:
     """Talk to a local Ollama server without third-party Python packages."""
@@ -42,10 +46,11 @@ class OllamaClient:
                 result = json.loads(response.read().decode("utf-8"))
         except HTTPError as exc:
             detail = exc.read().decode("utf-8", errors="replace").strip()
-            raise OllamaError(f"Ollama returned HTTP {exc.code}: {detail or exc.reason}") from exc
+            retryable = exc.code in {408, 425, 429} or exc.code >= 500
+            raise OllamaError(f"Ollama returned HTTP {exc.code}: {detail or exc.reason}", retryable=retryable) from exc
         except (URLError, TimeoutError, OSError) as exc:
             reason = getattr(exc, "reason", exc)
-            raise OllamaError(f"Cannot reach local Ollama at {self.base_url}: {reason}") from exc
+            raise OllamaError(f"Cannot reach local Ollama at {self.base_url}: {reason}", retryable=True) from exc
         except (UnicodeDecodeError, json.JSONDecodeError) as exc:
             raise OllamaError("Ollama returned an invalid JSON response") from exc
         if not isinstance(result, dict):

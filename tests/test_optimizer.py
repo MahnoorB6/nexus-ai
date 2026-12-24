@@ -66,7 +66,9 @@ class ExecutionOptimizerTests(unittest.TestCase):
 
     def test_agent_execution_includes_optimizer_assignments(self):
         class FakeClient:
-            def generate(self, model, prompt, *, max_tokens):
+            def generate(self, model, prompt, *, max_tokens, response_format=None):
+                if "You are Nexus AI's independent local verifier." in prompt:
+                    return '{"verified": true, "notes": []}'
                 return "done"
 
         tasks = [

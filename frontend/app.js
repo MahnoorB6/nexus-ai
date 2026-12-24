@@ -418,7 +418,7 @@ generatePlanButton.addEventListener("click", async () => {
         const run = await response.json();
         if (!response.ok) throw new Error(run.detail || "The local agents could not start.");
 
-        executionStatus.textContent = `Run ${run.run_id} · ${run.status.toUpperCase()} · ${run.model}`;
+        executionStatus.textContent = `Run ${run.run_id} · ${run.status.toUpperCase()} · ${run.verification.verified_tasks}/${run.results.length} tasks verified · ${run.model}`;
         const outputs = document.createElement("div");
         outputs.className = "agent-task-results";
         for (const item of run.results) {
@@ -432,12 +432,26 @@ generatePlanButton.addEventListener("click", async () => {
           agent.textContent = item.agent_name;
           heading.append(taskName, agent);
           const outcome = document.createElement("small");
-          outcome.textContent = `${item.status.toUpperCase()} · ${item.duration_ms} ms · estimated assignment cost ${item.assignment_cost}`;
+          outcome.textContent = `${item.status.toUpperCase()} · ${item.attempts} attempt(s) · ${item.duration_ms} ms · estimated assignment cost ${item.assignment_cost}`;
+          const verification = document.createElement("small");
+          verification.textContent = `Verification: ${item.verification_status.replaceAll("_", " ")}`;
           const route = document.createElement("small");
           route.textContent = item.assignment_route.length ? item.assignment_route.join(" → ") : "";
           const output = document.createElement("p");
           output.textContent = item.output || item.error || "No output returned.";
-          card.append(heading, outcome, route, output);
+          card.append(heading, outcome, verification, route, output);
+          if (item.error && item.output) {
+            const failure = document.createElement("p");
+            failure.className = "error";
+            failure.textContent = item.error;
+            card.append(failure);
+          }
+          if (item.verification_notes.length) {
+            const notes = document.createElement("p");
+            notes.className = "verification-notes";
+            notes.textContent = `Verifier notes: ${item.verification_notes.join("; ")}`;
+            card.append(notes);
+          }
           outputs.append(card);
         }
         execution.append(outputs);

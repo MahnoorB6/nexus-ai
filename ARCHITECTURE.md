@@ -42,11 +42,17 @@ The FastAPI service exposes health, graph analysis, shortest path, demo workflow
 
 `POST /execution/optimize` builds a small weighted graph per task. The task node connects to each specialist agent; each agent node connects to a completion node. Dijkstra selects the lowest-cost route. Edge cost adds a semantic skill mismatch penalty, a bounded effort estimate from task text length, and estimated workload already assigned to that agent. Assignments are processed in topological order so workload costs reflect earlier tasks. Costs are local work units, not measured seconds or money. The optimizer is deterministic, and `/agents/execute` uses its assignments before running each dependency layer. The dashboard can show each route and the cost components before execution.
 
+## Failure handling and verification
+
+Each agent task gets at most two attempts by default. Only transient local Ollama connection failures, timeouts, and retryable HTTP responses trigger a transport retry. After a result is generated, an independent local verifier checks task relevance, completeness, and consistency with prerequisite outputs using a constrained JSON response. If verification rejects the result, its actionable notes are passed to the agent for one revision and the revised result is checked again. Invalid or unavailable verifier responses are reported as failures. A task becomes succeeded only after verification; failed and unverified tasks cause dependent tasks to be skipped, while independent branches continue. Run results include attempt count, verification state, notes, and task errors.
+
+Verification is a local model review, not proof that factual claims are true or that external actions occurred. Run state remains in process memory and is returned to the caller; it is not persisted.
+
 ## Current boundaries
 
-- Workflow execution is sequential; dependency layers prepare for future parallel scheduling.
+- The deterministic demo workflow is sequential; the multi-agent executor can run independent tasks in a dependency layer concurrently.
 - The demo uses deterministic local functions; it does not call a language model.
-- AI-generated plans require a local model and remain in process memory; run history is not persisted.
+- AI-generated plans and verification require a local model and remain in process memory; run history is not persisted.
 - Assignment effort and workload costs are estimates; actual model latency can differ.
 - Run state and task output remain in process memory.
 - Route weights are supplied by the caller and are illustrative in the demo.

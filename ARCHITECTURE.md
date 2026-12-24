@@ -26,6 +26,10 @@ Workflow dependencies and weighted routes are separate graph problems, though bo
 
 The FastAPI service exposes `GET /health`, `POST /graph/dag/analyze`, `POST /graph/shortest-path`, and `POST /workflow/demo`. The dashboard is static HTML, CSS, and JavaScript served from `frontend/` on the same origin. It needs no separate frontend server, CORS configuration, paid service, or model key.
 
+## Local language model
+
+`OllamaClient` uses Python's standard-library HTTP stack and restricts its configured URL to loopback hosts. It calls `GET /api/tags` to list installed local models and `POST /api/generate` with streaming disabled to generate a response. The backend never sends prompts to Ollama Cloud. If local Ollama is unavailable, the model endpoint reports the problem while the deterministic workflow remains usable.
+
 ## Current boundaries
 
 - Workflow execution is sequential; dependency layers prepare for future parallel scheduling.

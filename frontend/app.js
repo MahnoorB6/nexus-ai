@@ -176,3 +176,84 @@ document.querySelector("#analyze-dag").addEventListener("click", async (event) =
     button.disabled = false;
   }
 });
+
+const modelSelect = document.querySelector("#ollama-model");
+const askOllamaButton = document.querySelector("#ask-ollama");
+const ollamaStatus = document.querySelector("#ollama-status");
+
+async function refreshOllamaModels() {
+  const ollamaError = document.querySelector("#ollama-error");
+  ollamaError.hidden = true;
+  ollamaStatus.textContent = "CHECKING";
+  modelSelect.disabled = true;
+  askOllamaButton.disabled = true;
+  try {
+    const response = await fetch("/ollama/models");
+    const payload = await response.json();
+    modelSelect.replaceChildren();
+    if (!payload.available) {
+      modelSelect.add(new Option("Ollama is not running", ""));
+      ollamaStatus.textContent = "OFFLINE";
+      ollamaError.textContent = "Start Ollama on this computer, then refresh models.";
+      ollamaError.hidden = false;
+      return;
+    }
+    if (!payload.models.length) {
+      modelSelect.add(new Option("No local models installed", ""));
+      ollamaStatus.textContent = "NO MODEL";
+      ollamaError.textContent = "Install a free local model with Ollama, then refresh this list.";
+      ollamaError.hidden = false;
+      return;
+    }
+    for (const model of payload.models) modelSelect.add(new Option(model.name, model.name));
+    modelSelect.disabled = false;
+    askOllamaButton.disabled = false;
+    ollamaStatus.textContent = "LOCAL READY";
+  } catch {
+    modelSelect.replaceChildren(new Option("Backend unavailable", ""));
+    ollamaStatus.textContent = "OFFLINE";
+    ollamaError.textContent = "Cannot reach the local backend. Start it using WORKSPACE_GUIDE.md.";
+    ollamaError.hidden = false;
+  }
+}
+
+document.querySelector("#refresh-models").addEventListener("click", refreshOllamaModels);
+askOllamaButton.addEventListener("click", async () => {
+  const error = document.querySelector("#ollama-error");
+  const answer = document.querySelector("#ollama-answer");
+  error.hidden = true;
+  answer.hidden = true;
+  ollamaStatus.textContent = "GENERATING";
+  askOllamaButton.disabled = true;
+  try {
+    const response = await fetch("/ollama/generate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: modelSelect.value,
+        question: document.querySelector("#ollama-question").value.trim(),
+      }),
+    });
+    const payload = await response.json();
+    if (!response.ok) throw new Error(payload.detail || "Ollama could not generate an answer.");
+    const modelLabel = document.createElement("div");
+    modelLabel.className = "route-label";
+    modelLabel.textContent = `GENERATED LOCALLY · ${payload.model}`;
+    const text = document.createElement("p");
+    text.className = "workflow-answer";
+    text.textContent = payload.answer;
+    answer.replaceChildren(modelLabel, text);
+    answer.hidden = false;
+    ollamaStatus.textContent = "COMPLETE";
+  } catch (exception) {
+    error.textContent = exception instanceof TypeError
+      ? "Cannot reach the local backend. Start it using WORKSPACE_GUIDE.md."
+      : exception.message;
+    error.hidden = false;
+    ollamaStatus.textContent = "ERROR";
+  } finally {
+    askOllamaButton.disabled = modelSelect.options.length === 0 || !modelSelect.value;
+  }
+});
+
+refreshOllamaModels();

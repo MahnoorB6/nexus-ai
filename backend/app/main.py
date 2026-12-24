@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 from fastapi.staticfiles import StaticFiles
 
 from nexus_ai.graph import DagAnalysis, GraphError, shortest_path
+from nexus_ai.ollama import OllamaClient, OllamaError
 from nexus_ai.tasks import clean, collect, draft, retrieve, review
 from nexus_ai.workflow import Task, Workflow, WorkflowRunError
 
@@ -66,6 +67,11 @@ class WorkflowRequest(BaseModel):
     question: str = Field(default="How do DAGs help AI systems?", min_length=1, max_length=500)
 
 
+class LocalGenerationRequest(BaseModel):
+    model: str = Field(min_length=1, max_length=200)
+    question: str = Field(min_length=1, max_length=2000)
+
+
 @app.post("/workflow/demo")
 def run_demo_workflow(request: WorkflowRequest) -> dict[str, object]:
     workflow = Workflow(
@@ -98,6 +104,32 @@ def run_demo_workflow(request: WorkflowRequest) -> dict[str, object]:
             for result in run.results
         ],
     }
+
+
+@app.get("/ollama/models")
+def list_local_models() -> dict[str, object]:
+    try:
+        models = OllamaClient(timeout=5).list_models()
+    except (OllamaError, ValueError) as exc:
+        return {"available": False, "models": [], "message": str(exc)}
+    return {"available": True, "models": models, "message": "Local Ollama is ready" if models else "Ollama is running; install a local model to generate answers"}
+
+
+@app.post("/ollama/generate")
+def generate_local_answer(request: LocalGenerationRequest) -> dict[str, object]:
+    question = request.question.strip()
+    if not question:
+        raise HTTPException(status_code=422, detail="Question cannot be blank")
+    prompt = (
+        "You are Nexus AI, a helpful technical assistant. Answer the user's question accurately and clearly. "
+        "If you are uncertain, say so. Keep the answer focused.\n\n"
+        f"Question: {question}\n\nAnswer:"
+    )
+    try:
+        answer = OllamaClient(timeout=180).generate(request.model, prompt, max_tokens=400)
+    except (OllamaError, ValueError) as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    return {"model": request.model, "answer": answer, "provider": "ollama-local"}
 
 
 frontend_dir = Path(__file__).resolve().parents[2] / "frontend"

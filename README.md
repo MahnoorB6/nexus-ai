@@ -38,4 +38,3 @@ Open `http://127.0.0.1:8000` for the dashboard or `http://127.0.0.1:8000/docs` f
 - `POST /workflow/demo` — execute the deterministic five-step example.
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for algorithm details and current boundaries.
-

@@ -38,10 +38,15 @@ The FastAPI service exposes health, graph analysis, shortest path, demo workflow
 
 `POST /agents/execute` accepts a validated plan and invokes the local Ollama model with a specialist role for each task. The researcher, analyst, creator, and reviewer profiles are selected with deterministic keyword routing, and each task result identifies the assigned profile. Tasks execute one dependency layer at a time; independent tasks inside a layer use a bounded pool of at most three workers. Each task receives only its direct prerequisite outputs. A failed task is reported, its dependent tasks are skipped, and independent branches continue. Results are returned in stable topological order with run status and per-task duration. No external tools or hosted model APIs are used.
 
+## Dijkstra-based execution optimization
+
+`POST /execution/optimize` builds a small weighted graph per task. The task node connects to each specialist agent; each agent node connects to a completion node. Dijkstra selects the lowest-cost route. Edge cost adds a semantic skill mismatch penalty, a bounded effort estimate from task text length, and estimated workload already assigned to that agent. Assignments are processed in topological order so workload costs reflect earlier tasks. Costs are local work units, not measured seconds or money. The optimizer is deterministic, and `/agents/execute` uses its assignments before running each dependency layer. The dashboard can show each route and the cost components before execution.
+
 ## Current boundaries
 
 - Workflow execution is sequential; dependency layers prepare for future parallel scheduling.
 - The demo uses deterministic local functions; it does not call a language model.
 - AI-generated plans require a local model and remain in process memory; run history is not persisted.
+- Assignment effort and workload costs are estimates; actual model latency can differ.
 - Run state and task output remain in process memory.
 - Route weights are supplied by the caller and are illustrative in the demo.

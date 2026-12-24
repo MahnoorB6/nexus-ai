@@ -82,3 +82,9 @@ The API endpoint is `POST /planning/generate` with a JSON body such as:
 After generating a plan, choose **Execute plan with local agents**. Nexus assigns each task to a researcher, analyst, creator, or reviewer role, then calls your selected Ollama model with that role's instructions. Tasks in a dependency layer can run at the same time; later tasks receive the outputs from their prerequisites. If one task fails, tasks that depend on it are skipped and other independent tasks continue. The dashboard shows the agent, status, duration, and output for each task. All calls stay on the local Ollama server.
 
 The API endpoint is `POST /agents/execute`; submit the `goal`, `model`, and the `tasks` array returned by `POST /planning/generate`.
+
+## Phase 6: optimize specialist assignments
+
+After generating a plan, choose **Optimize agent assignments with Dijkstra** to preview the selected specialist for every task. Nexus builds a weighted graph and chooses the least-cost route using skill mismatch, estimated task effort, and the role's estimated workload. These are relative work units, not actual time or money. Selecting **Execute plan with local agents** uses the same Dijkstra assignments before running tasks.
+
+The API endpoint is `POST /execution/optimize` with a JSON body containing the `tasks` array from `POST /planning/generate`.

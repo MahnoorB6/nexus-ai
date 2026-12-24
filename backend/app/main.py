@@ -9,6 +9,7 @@ from fastapi.staticfiles import StaticFiles
 from nexus_ai.agents import AgentTask, MultiAgentExecutor
 from nexus_ai.graph import DagAnalysis, GraphError, shortest_path
 from nexus_ai.ollama import OllamaClient, OllamaError
+from nexus_ai.optimizer import optimize_assignments
 from nexus_ai.planner import PlanGenerationError, generate_plan
 from nexus_ai.tasks import clean, collect, draft, retrieve, review
 from nexus_ai.workflow import Task, Workflow, WorkflowRunError
@@ -89,6 +90,10 @@ class AgentTaskRequest(BaseModel):
 class AgentExecutionRequest(BaseModel):
     model: str = Field(min_length=1, max_length=200)
     goal: str = Field(min_length=1, max_length=2000)
+    tasks: list[AgentTaskRequest] = Field(min_items=2, max_items=12)
+
+
+class ExecutionOptimizationRequest(BaseModel):
     tasks: list[AgentTaskRequest] = Field(min_items=2, max_items=12)
 
 
@@ -175,6 +180,17 @@ def execute_with_local_agents(request: AgentExecutionRequest) -> dict[str, objec
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     return run.as_dict()
+
+
+@app.post("/execution/optimize")
+def optimize_agent_execution(request: ExecutionOptimizationRequest) -> dict[str, object]:
+    tasks = [AgentTask(task.id, task.title, task.description, tuple(task.depends_on)) for task in request.tasks]
+    try:
+        return optimize_assignments(tasks).as_dict()
+    except GraphError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 frontend_dir = Path(__file__).resolve().parents[2] / "frontend"

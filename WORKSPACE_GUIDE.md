@@ -76,3 +76,9 @@ The API endpoint is `POST /planning/generate` with a JSON body such as:
   "goal": "Prepare a short presentation about renewable energy"
 }
 ```
+
+## Phase 5: execute a plan with local agents
+
+After generating a plan, choose **Execute plan with local agents**. Nexus assigns each task to a researcher, analyst, creator, or reviewer role, then calls your selected Ollama model with that role's instructions. Tasks in a dependency layer can run at the same time; later tasks receive the outputs from their prerequisites. If one task fails, tasks that depend on it are skipped and other independent tasks continue. The dashboard shows the agent, status, duration, and output for each task. All calls stay on the local Ollama server.
+
+The API endpoint is `POST /agents/execute`; submit the `goal`, `model`, and the `tasks` array returned by `POST /planning/generate`.

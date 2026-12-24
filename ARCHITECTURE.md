@@ -34,10 +34,14 @@ The FastAPI service exposes health, graph analysis, shortest path, demo workflow
 
 `POST /planning/generate` sends the user's goal to the selected local Ollama model with a JSON-only task schema. `nexus_ai.planner` parses and validates the model response: plans contain 2–12 uniquely identified tasks, bounded titles and descriptions, valid prerequisite references, and no dependency cycles. The existing `DagAnalysis` computes a stable topological order and dependency layers. Invalid model output is reported as a planning error; it is not silently repaired or executed. The dashboard renders tasks and schedule layers and can copy the dependency structure into the DAG analyzer.
 
+## Multi-agent execution
+
+`POST /agents/execute` accepts a validated plan and invokes the local Ollama model with a specialist role for each task. The researcher, analyst, creator, and reviewer profiles are selected with deterministic keyword routing, and each task result identifies the assigned profile. Tasks execute one dependency layer at a time; independent tasks inside a layer use a bounded pool of at most three workers. Each task receives only its direct prerequisite outputs. A failed task is reported, its dependent tasks are skipped, and independent branches continue. Results are returned in stable topological order with run status and per-task duration. No external tools or hosted model APIs are used.
+
 ## Current boundaries
 
 - Workflow execution is sequential; dependency layers prepare for future parallel scheduling.
 - The demo uses deterministic local functions; it does not call a language model.
-- AI-generated plans are validated previews; task execution and multi-agent assignment are future work.
+- AI-generated plans require a local model and remain in process memory; run history is not persisted.
 - Run state and task output remain in process memory.
 - Route weights are supplied by the caller and are illustrative in the demo.
